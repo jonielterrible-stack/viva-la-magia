@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Taquilla — Plano real + Venta + Caja (FINAL)</title>
+  <style>
+    :root{
+      --bg:#f5f6f8; --card:#fff; --line:#e5e7eb; --text:#111827; --muted:#6b7280;
+      --green:#a7c83a; --red:#ef4444; --orange:#f59e0b; --sel:#111827;
+
+      /* controlados por JS */
+      --seat:20px;
+      --gap:4px;
+      --aisle:14px;
+      --col:240px;    /* ancho fijo por lado => pasillo centrado */
+      --scale:1;      /* escala para encajar en móvil */
+
+      --shadow:0 1px 2px rgba(0,0,0,.05),0 8px 20px rgba(0,0,0,.06);
+      --r:14px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--text)}
+    header{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);padding:10px 12px}
+    header .row{max-width:1100px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px}
+    h1{font-size:15px;margin:0;font-weight:900}
+    .badge{font-size:12px;color:var(--muted);border:1px solid var(--line);padding:6px 10px;border-radius:999px;background:#fff}
+    main{max-width:1100px;margin:12px auto 30px;padding:0 12px;display:grid;grid-template-columns:1.2fr .8fr;gap:12px}
+    @media (max-width: 980px){ main{grid-template-columns:1fr} }
+
+    .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+    .card h2{font-size:14px;margin:0;font-weight:900}
+    .card .head{padding:12px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .card .body{padding:12px}
+
+    select,input,button,textarea{font:inherit}
+    select,input,textarea{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;outline:none}
+    button{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;font-weight:900;cursor:pointer}
+    button.primary{background:#111827;color:#fff;border-color:#111827}
+    button.warn{background:#ef4444;color:#fff;border-color:#ef4444}
+    button.orange{background:#f59e0b;color:#111827;border-color:#f59e0b}
+    button:disabled{opacity:.55;cursor:not-allowed}
+
+    .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+    .field{display:flex;flex-direction:column;gap:6px;min-width:190px}
+    .field label{font-size:12px;color:var(--muted)}
+    @media (max-width:520px){ .field{min-width:0;flex:1 1 0} }
+
+    .stage{background:#0b0b0b;color:#fff;border-radius:14px;text-align:center;font-weight:900;padding:12px;margin-bottom:10px}
+
+    .mapFrame{
+      border:1px dashed var(--line);
+      border-radius:14px;
+      padding:10px;
+      background:#fbfbfb;
+      overflow:hidden; /* no scroll horizontal */
+    }
+    .mapInner{
+      width:100%;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      align-items:center;
+      transform:scale(var(--scale));
+      transform-origin:top center;
+    }
+
+    .rowLine{width:100%;display:flex;justify-content:center}
+    .rowGrid{
+      display:grid;
+      grid-template-columns: var(--col) var(--aisle) var(--col); /* columnas iguales */
+      align-items:center;
+    }
+    .block{
+      display:flex;
+      gap:var(--gap);
+      align-items:center;
+      flex-wrap:nowrap;
+      min-height:var(--seat);
+    }
+    .block.left{justify-content:flex-end}
+    .block.right{justify-content:flex-start}
+
+    .seat{
+      width:var(--seat);
+      height:var(--seat);
+      border-radius:6px;
+      border:1px solid rgba(0,0,0,.22);
+      background:var(--green);
+      cursor:pointer;
+      flex:0 0 auto;
+    }
+    /* Vendida externa (ya vendidas): rojo con cruz */
+    .seat.sold{
+      background:var(--red);
+      cursor:not-allowed;
+      background-image:
+        linear-gradient(45deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.18) 45%, rgba(0,0,0,.18) 55%, rgba(0,0,0,0) 55%),
+        linear-gradient(-45deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.18) 45%, rgba(0,0,0,.18) 55%, rgba(0,0,0,0) 55%);
+    }
+    /* Invitación: rojo limpio */
+    .seat.inv{
+      background:var(--red);
+      cursor:not-allowed;
+    }
+    /* Vendida en taquilla: naranja */
+    .seat.box{
+      background:var(--orange);
+      cursor:not-allowed;
+    }
+    .seat.sel{outline:3px solid var(--sel);outline-offset:1px}
+
+    .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:12px;color:var(--muted)}
+    .chip{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:#fff}
+    .dot{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.2)}
+    .dot.g{background:var(--green)} .dot.r{background:var(--red)} .dot.o{background:var(--orange)}
+    .dot.s{background:#fff;outline:3px solid var(--sel)}
+
+    .list{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;max-height:170px;overflow:auto}
+    .item{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px}
+    .item:last-child{border-bottom:none}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .big{font-weight:1000;font-size:18px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media (max-width:980px){.grid2{grid-template-columns:1fr}}
+    textarea{width:100%;min-height:120px;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .small{font-size:12px;color:var(--muted);line-height:1.35}
+    .pill{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:#fff;color:var(--muted);font-size:12px}
+    .toggleRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .stepper{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:#fff}
+    .stepper button{padding:6px 10px;border-radius:999px}
+    .stepper input{width:64px;text-align:center;padding:6px 8px;border-radius:10px}
+  </style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>Taquilla — Plano real + Venta + Caja</h1>
+    <span class="badge">Descuento por flyer: 14€ (solo tantas entradas como flyers) · Normal: 16€</span>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="head">
+      <div>
+        <h2 id="titleZone">Mapa</h2>
+        <div class="small" id="subInfo">—</div>
+      </div>
+      <span class="badge" id="badgeAvail">—</span>
+    </div>
+    <div class="body">
+      <div class="controls" style="margin-bottom:10px">
+        <div class="field">
+          <label>Sesión</label>
+          <select id="session"></select>
+        </div>
+        <div class="field">
+          <label>Zona</label>
+          <select id="zone"></select>
+        </div>
+        <div class="field" style="min-width:160px">
+          <label>Zoom butaca</label>
+          <input id="seatSize" type="range" min="14" max="34" step="1" />
+        </div>
+      </div>
+
+      <div class="toggleRow" style="margin:8px 0 10px">
+        <div class="stepper" title="¿Cuántos flyers traen? (descuento solo para esas entradas)">
+          <span class="small">Flyers:</span>
+          <button id="flyMinus" type="button">−</button>
+          <input id="flyCount" type="number" min="0" step="1" value="0" inputmode="numeric" />
+          <button id="flyPlus" type="button">+</button>
+        </div>
+        <span class="pill" id="breakdownPill">—</span>
+        <button id="btnAllGreen" type="button">Todo verde (reset sala)</button>
+      </div>
+
+      <div class="stage">Escenario</div>
+
+      <div class="mapFrame" id="mapFrame">
+        <div class="mapInner" id="map"></div>
+      </div>
+
+      <div class="legend">
+        <div class="chip"><span class="dot g"></span> Disponible</div>
+        <div class="chip"><span class="dot o"></span> Vendida taquilla</div>
+        <div class="chip"><span class="dot r"></span> Vendida / Invitación</div>
+        <div class="chip"><span class="dot s"></span> Seleccionada</div>
+      </div>
+
+      <div class="small" style="margin-top:10px">
+        Corregir rápido: mantén pulsado (móvil) o clic derecho (PC) sobre una butaca para alternar vendida (roja con cruz) / disponible.
+      </div>
+    </div>
+  </section>
+
+  <aside style="display:flex;flex-direction:column;gap:12px">
+    <section class="card">
+      <div class="head">
+        <h2>Selección</h2>
+        <span class="pill"><span id="selCount">0</span> entradas</span>
+      </div>
+      <div class="body">
+        <div class="list" id="selList"><div class="small">No hay butacas seleccionadas.</div></div>
+
+        <div class="grid2" style="margin-top:10px">
+          <div><div class="small">Total</div><div class="big" id="totalDue">0,00 €</div></div>
+          <div><div class="small">Desglose</div><div class="big" id="breakdown">—</div></div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button id="btnClear" type="button">Quitar selección</button>
+          <button id="btnInvite" class="warn" type="button" disabled>Invitación (rojas)</button>
+          <button id="btnBuy" class="orange" type="button" disabled>Vender taquilla (naranja)</button>
+        </div>
+
+        <div class="small" id="msg" style="margin-top:10px"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="head">
+        <h2>Cambio</h2>
+        <span class="pill">Efectivo</span>
+      </div>
+      <div class="body">
+        <div class="grid2">
+          <div class="field" style="min-width:auto">
+            <label>Total a cobrar</label>
+            <input id="due" type="text" readonly value="0,00 €">
+          </div>
+          <div class="field" style="min-width:auto">
+            <label>Recibido</label>
+            <input id="recv" type="text" inputmode="decimal" placeholder="0,00">
+          </div>
+        </div>
+        <div class="field" style="min-width:auto;margin-top:10px">
+          <label>Cambio</label>
+          <input id="chg" type="text" readonly value="0,00 €">
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">
+          <button data-add="50" type="button">+50</button>
+          <button data-add="20" type="button">+20</button>
+          <button data-add="10" type="button">+10</button>
+          <button data-add="5" type="button">+5</button>
+          <button data-add="2" type="button">+2</button>
+          <button data-add="1" type="button">+1</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button id="btnExact" type="button">Exacto</button>
+          <button id="btnClrRecv" type="button">Borrar recibido</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="head"><h2>Control taquilla</h2></div>
+      <div class="body">
+        <div class="grid2">
+          <div>
+            <div class="small">Entradas taquilla</div>
+            <div class="big" id="boxCount">0</div>
+          </div>
+          <div>
+            <div class="small">Total vendido taquilla</div>
+            <div class="big" id="boxTotal">0,00 €</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button id="btnUndo" type="button">Deshacer última venta</button>
+          <button id="btnResetBox" type="button">Reset taquilla (solo naranja)</button>
+        </div>
+        <div class="small" style="margin-top:8px">
+          Total = suma de ventas taquilla (cada asiento guarda si fue 14€ o 16€).
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="head"><h2>Importar vendidas (rojas con cruz)</h2></div>
+      <div class="body">
+        <div class="small" style="margin-bottom:8px">
+          Pega 1 por línea: <span class="mono">zona|Fila X|N</span> (ej: <span class="mono">patio|Fila 9|31</span>)
+        </div>
+        <textarea id="soldText" placeholder="patio|Fila 1|1&#10;anfiPar|Fila 2|20"></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button id="btnImport" class="primary" type="button">Marcar rojas</button>
+          <button id="btnResetAll" type="button">Reset total (borrar todo)</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script>
+(() => {
+  const PRICES = { discount: 1400, normal: 1600 };
+
+  const CONFIG = {
+    sessions: [
+      { id: "2026-01-25T12:00", label: "25/01/2026 12:00" },
+      { id: "2026-01-25T17:00", label: "25/01/2026 17:00" }
+    ],
+    zones: [
+      { id:"patio", name:"Patio de Butaca", rows:[
+        { label:"Fila 1",  blocks:[9,8]  },
+        { label:"Fila 2",  blocks:[10,9] },
+        { label:"Fila 3",  blocks:[11,10]},
+        { label:"Fila 4",  blocks:[12,11]},
+        { label:"Fila 5",  blocks:[13,12]},
+        { label:"Fila 6",  blocks:[14,13]},
+        { label:"Fila 7",  blocks:[15,14]},
+        { label:"Fila 8",  blocks:[16,15]},
+        { label:"Fila 9",  blocks:[17,16]},
+        { label:"Fila 10", blocks:[18,17]},
+        { label:"Fila 11", blocks:[7,14]}
+      ]},
+      { id:"anfiPar", name:"Anfiteatro Par", rows:[
+        { label:"Fila 1", blocks:[15,15] },
+        { label:"Fila 2", blocks:[16,16] },
+        { label:"Fila 3", blocks:[17,17] },
+        { label:"Fila 4", blocks:[18,18] },
+        { label:"Fila 5", blocks:[22,22] },
+        { label:"Fila 6", blocks:[24,24] }
+      ]},
+      { id:"anfiImpar", name:"Anfiteatro Impar", rows:[
+        { label:"Fila 1", blocks:[15,15] },
+        { label:"Fila 2", blocks:[16,16] },
+        { label:"Fila 3", blocks:[17,17] },
+        { label:"Fila 4", blocks:[18,18] },
+        { label:"Fila 5", blocks:[23,23] },
+        { label:"Fila 6", blocks:[7,7] }
+      ]}
+    ]
+  };
+
+  const $session = document.getElementById("session");
+  const $zone = document.getElementById("zone");
+  const $map = document.getElementById("map");
+  const $mapFrame = document.getElementById("mapFrame");
+  const $seatSize = document.getElementById("seatSize");
+
+  const $titleZone = document.getElementById("titleZone");
+  const $subInfo = document.getElementById("subInfo");
+  const $badgeAvail = document.getElementById("badgeAvail");
+
+  const $flyMinus = document.getElementById("flyMinus");
+  const $flyPlus = document.getElementById("flyPlus");
+  const $flyCount = document.getElementById("flyCount");
+  const $breakdownPill = document.getElementById("breakdownPill");
+  const $btnAllGreen = document.getElementById("btnAllGreen");
+
+  const $selCount = document.getElementById("selCount");
+  const $selList = document.getElementById("selList");
+  const $totalDue = document.getElementById("totalDue");
+  const $breakdown = document.getElementById("breakdown");
+  const $btnClear = document.getElementById("btnClear");
+  const $btnBuy = document.getElementById("btnBuy");
+  const $btnInvite = document.getElementById("btnInvite");
+  const $msg = document.getElementById("msg");
+
+  const $due = document.getElementById("due");
+  const $recv = document.getElementById("recv");
+  const $chg = document.getElementById("chg");
+  const $btnExact = document.getElementById("btnExact");
+  const $btnClrRecv = document.getElementById("btnClrRecv");
+
+  const $boxCount = document.getElementById("boxCount");
+  const $boxTotal = document.getElementById("boxTotal");
+  const $btnUndo = document.getElementById("btnUndo");
+  const $btnResetBox = document.getElementById("btnResetBox");
+
+  const $soldText = document.getElementById("soldText");
+  const $btnImport = document.getElementById("btnImport");
+  const $btnResetAll = document.getElementById("btnResetAll");
+
+  const fmt = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" });
+  const eur = (cents) => fmt.format((cents || 0) / 100);
+
+  function parseMoneyToCents(s){
+    s = String(s ?? "").trim();
+    if (!s) return 0;
+    s = s.replace(/[€\s]/g,"");
+    if (s.includes(",")) s = s.replace(/\./g,"").replace(",",".");
+    s = s.replace(/[^0-9.-]/g,"");
+    const n = Number(s);
+    if (Number.isNaN(n)) return NaN;
+    return Math.round(n * 100);
+  }
+  function centsToInput(cents){ return ((cents||0)/100).toFixed(2).replace(".",","); }
+
+  const KEY = "taquilla_plano_real_FINAL";
+  let state = loadState();
+  let selected = new Set();
+
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if (raw){
+        const obj = JSON.parse(raw);
+        if (obj && obj.soldBySession) return obj;
+      }
+    }catch(e){}
+    return { soldBySession:{}, invBySession:{}, boxBySession:{}, boxSales:{} };
+  }
+  function saveState(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+  function ensureSession(sessionId){
+    if (!state.soldBySession[sessionId]) state.soldBySession[sessionId] = {};
+    if (!state.invBySession[sessionId]) state.invBySession[sessionId] = {};
+    if (!state.boxBySession[sessionId]) state.boxBySession[sessionId] = {};
+    if (!state.boxSales[sessionId]) state.boxSales[sessionId] = [];
+  }
+
+  function getZone(zoneId){ return CONFIG.zones.find(z => z.id === zoneId); }
+  function seatId(zoneId, rowLabel, seatNumber){ return `${zoneId}|${rowLabel}|${seatNumber}`; }
+
+  // Numeración: centro -> izquierda impares, derecha pares
+  const leftSeatNumberFromIndex  = (i) => 1 + 2*i;
+  const rightSeatNumberFromIndex = (j) => 2 + 2*j;
+
+  function isSold(sid){ return !!state.soldBySession[$session.value][sid]; }
+  function isInv(sid){ return !!state.invBySession[$session.value][sid]; }
+  function isBox(sid){ return !!state.boxBySession[$session.value][sid]; }
+  function isBlocked(sid){ return isSold(sid) || isInv(sid) || isBox(sid); }
+
+  function clampFlyers(){
+    const n = selected.size;
+    let v = parseInt($flyCount.value || "0", 10);
+    if (!Number.isFinite(v) || v < 0) v = 0;
+    if (v > n) v = n;
+    $flyCount.value = String(v);
+    return v;
+  }
+
+  function pricingForSelection(){
+    const n = selected.size;
+    const flyers = clampFlyers();
+    const disc = Math.min(flyers, n);
+    const norm = n - disc;
+    const total = disc*PRICES.discount + norm*PRICES.normal;
+    return { n, flyers, disc, norm, total };
+  }
+
+  function updatePriceUI(){
+    const { n, disc, norm, total } = pricingForSelection();
+    $breakdownPill.textContent = (n===0) ? "Selecciona butacas" : `${disc} con flyer · ${norm} normal`;
+    $breakdown.textContent = (n===0) ? "—" : `${disc}×14€ + ${norm}×16€`;
+    $totalDue.textContent = eur(total);
+    $due.value = eur(total);
+    updateChange();
+  }
+
+  function toggleSold(sid){
+    ensureSession($session.value);
+    const sold = state.soldBySession[$session.value];
+    if (sold[sid]) delete sold[sid];
+    else sold[sid] = true;
+
+    if (sold[sid]) {
+      delete state.invBySession[$session.value][sid];
+      delete state.boxBySession[$session.value][sid];
+      selected.delete(sid);
+    }
+    saveState();
+    render();
+  }
+
+  function markRowSoldExcept(sessionId, zoneId, rowLabel, blocksLR, exceptNumbers){
+    ensureSession(sessionId);
+    const sold = state.soldBySession[sessionId];
+    const L = blocksLR[0] || 0;
+    const R = blocksLR[1] || 0;
+    for (let i=0;i<L;i++) sold[seatId(zoneId,rowLabel,leftSeatNumberFromIndex(i))] = true;
+    for (let j=0;j<R;j++) sold[seatId(zoneId,rowLabel,rightSeatNumberFromIndex(j))] = true;
+    (exceptNumbers||[]).forEach(n => delete sold[seatId(zoneId,rowLabel,n)]);
+  }
+  function markRowAllFree(sessionId, zoneId, rowLabel, blocksLR){
+    ensureSession(sessionId);
+    const sold = state.soldBySession[sessionId];
+    const inv  = state.invBySession[sessionId];
+    const box  = state.boxBySession[sessionId];
+    const L = blocksLR[0] || 0;
+    const R = blocksLR[1] || 0;
+    for (let i=0;i<L;i++){
+      const id = seatId(zoneId,rowLabel,leftSeatNumberFromIndex(i));
+      delete sold[id]; delete inv[id]; delete box[id];
+    }
+    for (let j=0;j<R;j++){
+      const id = seatId(zoneId,rowLabel,rightSeatNumberFromIndex(j));
+      delete sold[id]; delete inv[id]; delete box[id];
+    }
+  }
+
+  function seedIfEmpty(){
+    const seedSession = "2026-01-25T17:00";
+    ensureSession(seedSession);
+    if (Object.keys(state.soldBySession[seedSession]).length > 0) return;
+
+    // PATIO (todo vendido excepto...)
+    markRowSoldExcept(seedSession,"patio","Fila 1",[9,8],[]);
+    markRowSoldExcept(seedSession,"patio","Fila 2",[10,9],[]);
+    markRowSoldExcept(seedSession,"patio","Fila 3",[11,10],[22]);
+    markRowSoldExcept(seedSession,"patio","Fila 4",[12,11],[]);
+    markRowSoldExcept(seedSession,"patio","Fila 5",[13,12],[23]);
+    markRowSoldExcept(seedSession,"patio","Fila 6",[14,13],[25]);
+    markRowSoldExcept(seedSession,"patio","Fila 7",[15,14],[22]);
+    markRowSoldExcept(seedSession,"patio","Fila 8",[16,15],[27,29]);
+    markRowSoldExcept(seedSession,"patio","Fila 9",[17,16],[25,27,29,31,24,26,28,30,32,34]);
+    markRowSoldExcept(seedSession,"patio","Fila 10",[18,17],[15,17,19,21,23,25,27,29,31,33,14,16,18,20,22,24,26,28,30,32,34,36]);
+    markRowSoldExcept(seedSession,"patio","Fila 11",[7,14],[16,18,20,24,26,28,30]);
+
+    // ANFI PAR
+    markRowSoldExcept(seedSession,"anfiPar","Fila 1",[15,15],[]);
+    markRowSoldExcept(seedSession,"anfiPar","Fila 2",[16,16],[20,22,24,26,28,30,32]);
+    markRowAllFree(seedSession,"anfiPar","Fila 3",[17,17]);
+    markRowAllFree(seedSession,"anfiPar","Fila 4",[18,18]);
+    markRowAllFree(seedSession,"anfiPar","Fila 5",[22,22]);
+    markRowAllFree(seedSession,"anfiPar","Fila 6",[24,24]);
+
+    // ANFI IMPAR
+    markRowSoldExcept(seedSession,"anfiImpar","Fila 1",[15,15],[]);
+    markRowAllFree(seedSession,"anfiImpar","Fila 2",[16,16]);
+    markRowAllFree(seedSession,"anfiImpar","Fila 3",[17,17]);
+    markRowAllFree(seedSession,"anfiImpar","Fila 4",[18,18]);
+    markRowAllFree(seedSession,"anfiImpar","Fila 5",[23,23]);
+    markRowAllFree(seedSession,"anfiImpar","Fila 6",[7,7]);
+  }
+
+  function layoutMetrics(){
+    const z = getZone($zone.value);
+    const maxL = Math.max(...z.rows.map(r => r.blocks[0]||0));
+    const maxR = Math.max(...z.rows.map(r => r.blocks[1]||0));
+    const maxSide = Math.max(maxL, maxR);
+
+    const seat = Number($seatSize.value || 20);
+    const gap = (window.innerWidth <= 520) ? 4 : 6;
+    const aisle = (window.innerWidth <= 520) ? 14 : 18;
+
+    const col = maxSide*seat + Math.max(0, maxSide-1)*gap;
+    const avail = Math.max(260, $mapFrame.clientWidth - 24);
+    const totalNeeded = col + aisle + col;
+    const scale = Math.min(1, avail / totalNeeded);
+
+    document.documentElement.style.setProperty("--seat", seat + "px");
+    document.documentElement.style.setProperty("--gap", gap + "px");
+    document.documentElement.style.setProperty("--aisle", aisle + "px");
+    document.documentElement.style.setProperty("--col", col + "px");
+    document.documentElement.style.setProperty("--scale", String(scale));
+  }
+
+  function buildSeat(zoneId, rowLabel, seatNum, sid){
+    const d = document.createElement("div");
+    d.className = "seat";
+
+    if (isBox(sid)) d.classList.add("box");
+    else if (isInv(sid)) d.classList.add("inv");
+    else if (isSold(sid)) d.classList.add("sold");
+
+    if (selected.has(sid)) d.classList.add("sel");
+    d.title = `${getZone(zoneId).name} · ${rowLabel} · Butaca ${seatNum}`;
+
+    d.addEventListener("click", ()=>{
+      if (isBlocked(sid)) return;
+      if (selected.has(sid)) selected.delete(sid);
+      else selected.add(sid);
+      clampFlyers();
+      render();
+    });
+
+    d.addEventListener("contextmenu", (ev)=>{ ev.preventDefault(); toggleSold(sid); });
+
+    let t=null;
+    d.addEventListener("touchstart", ()=>{ t=setTimeout(()=>toggleSold(sid), 550); }, {passive:true});
+    d.addEventListener("touchend", ()=>{ if(t) clearTimeout(t); }, {passive:true});
+    d.addEventListener("touchmove", ()=>{ if(t) clearTimeout(t); }, {passive:true});
+    return d;
+  }
+
+  function renderSelectionList(){
+    const count = selected.size;
+    $selCount.textContent = String(count);
+    $btnBuy.disabled = (count === 0);
+    $btnInvite.disabled = (count === 0);
+
+    if (count === 0){
+      $selList.innerHTML = `<div class="small">No hay butacas seleccionadas.</div>`;
+      return;
+    }
+    const items = Array.from(selected).sort((a,b)=>{
+      const pa=a.split("|"), pb=b.split("|");
+      const fa=parseInt(pa[1].replace("Fila","").trim(),10)||0;
+      const fb=parseInt(pb[1].replace("Fila","").trim(),10)||0;
+      const na=parseInt(pa[2],10)||0, nb=parseInt(pb[2],10)||0;
+      return fa-fb || na-nb;
+    });
+    $selList.innerHTML = "";
+    items.forEach(sid=>{
+      const parts = sid.split("|");
+      const div = document.createElement("div");
+      div.className = "item";
+      div.innerHTML = `<div><b>${parts[0]}</b> · ${parts[1]} · Butaca ${parts[2]}<div class="small mono">${sid}</div></div>`;
+      $selList.appendChild(div);
+    });
+  }
+
+  function updateChange(){
+    const { total } = pricingForSelection();
+    const rec = parseMoneyToCents($recv.value);
+    if (Number.isNaN(rec)){ $chg.value = "—"; return; }
+    $chg.value = eur(rec - total);
+  }
+
+  function renderBoxTotals(){
+    ensureSession($session.value);
+    const sales = state.boxSales[$session.value] || [];
+    const total = sales.reduce((acc,s)=>acc+(s.priceCents||0),0);
+    $boxCount.textContent = String(sales.length);
+    $boxTotal.textContent = eur(total);
+  }
+
+  function render(){
+    ensureSession($session.value);
+    layoutMetrics();
+
+    const z = getZone($zone.value);
+    const sessLabel = CONFIG.sessions.find(s=>s.id===$session.value)?.label || $session.value;
+    $titleZone.textContent = z.name;
+    $subInfo.textContent = `${sessLabel} · 14€ con flyer / 16€ sin flyer`;
+
+    $map.innerHTML = "";
+    let totalSeats=0, blockedSeats=0;
+
+    z.rows.forEach(r=>{
+      const line = document.createElement("div");
+      line.className = "rowLine";
+      const grid = document.createElement("div");
+      grid.className = "rowGrid";
+
+      const left = document.createElement("div");
+      left.className = "block left";
+      const right = document.createElement("div");
+      right.className = "block right";
+
+      const L = r.blocks[0]||0;
+      const R = r.blocks[1]||0;
+
+      for (let i=0;i<L;i++){
+        const n = leftSeatNumberFromIndex(i);
+        const sid = seatId(z.id, r.label, n);
+        left.appendChild(buildSeat(z.id, r.label, n, sid));
+        totalSeats++; if (isBlocked(sid)) blockedSeats++;
+      }
+      for (let j=0;j<R;j++){
+        const n = rightSeatNumberFromIndex(j);
+        const sid = seatId(z.id, r.label, n);
+        right.appendChild(buildSeat(z.id, r.label, n, sid));
+        totalSeats++; if (isBlocked(sid)) blockedSeats++;
+      }
+
+      grid.appendChild(left);
+      grid.appendChild(document.createElement("div")); // pasillo
+      grid.appendChild(right);
+
+      line.appendChild(grid);
+      $map.appendChild(line);
+    });
+
+    $badgeAvail.textContent = `Disponibles: ${totalSeats - blockedSeats} / ${totalSeats}`;
+
+    renderSelectionList();
+    updatePriceUI();
+    renderBoxTotals();
+  }
+
+  // Init selects
+  CONFIG.sessions.forEach(s=>{
+    const o=document.createElement("option"); o.value=s.id; o.textContent=s.label; $session.appendChild(o);
+  });
+  CONFIG.zones.forEach(z=>{
+    const o=document.createElement("option"); o.value=z.id; o.textContent=z.name; $zone.appendChild(o);
+  });
+
+  $session.value = "2026-01-25T17:00";
+  $seatSize.value = 20;
+
+  seedIfEmpty();
+  saveState();
+
+  // Flyers stepper
+  function setFlyers(v){
+    const n = selected.size;
+    v = Math.max(0, Math.min(n, v|0));
+    $flyCount.value = String(v);
+    updatePriceUI();
+  }
+  $flyMinus.addEventListener("click", ()=>setFlyers((parseInt($flyCount.value||"0",10)||0)-1));
+  $flyPlus.addEventListener("click", ()=>setFlyers((parseInt($flyCount.value||"0",10)||0)+1));
+  $flyCount.addEventListener("input", ()=>{ clampFlyers(); updatePriceUI(); });
+
+  // Reset sala -> todo verde
+  $btnAllGreen.addEventListener("click", ()=>{
+    if (!confirm("¿Dejar TODA la sesión en verde? (Borra rojas, naranjas e invitaciones + resetea taquilla)")) return;
+    ensureSession($session.value);
+    state.soldBySession[$session.value] = {};
+    state.invBySession[$session.value] = {};
+    state.boxBySession[$session.value] = {};
+    state.boxSales[$session.value] = [];
+    selected.clear();
+    setFlyers(0);
+    $recv.value = "";
+    $msg.textContent = "Sala reseteada: todo verde.";
+    saveState();
+    render();
+  });
+
+  $btnClear.addEventListener("click", ()=>{
+    selected.clear();
+    setFlyers(0);
+    $msg.textContent="";
+    render();
+  });
+
+  $btnInvite.addEventListener("click", ()=>{
+    ensureSession($session.value);
+    const inv = state.invBySession[$session.value];
+    const sold = state.soldBySession[$session.value];
+    const box = state.boxBySession[$session.value];
+
+    const seats = Array.from(selected);
+    seats.forEach(sid=>{
+      inv[sid] = true;          // rojas
+      delete sold[sid];
+      delete box[sid];
+    });
+    saveState();
+    $msg.textContent = `Invitaciones OK: ${seats.length} (rojas).`;
+    selected.clear();
+    setFlyers(0);
+    $recv.value = "";
+    render();
+  });
+
+  // Venta taquilla (naranja) + flyer por unidad
+  $btnBuy.addEventListener("click", ()=>{
+    ensureSession($session.value);
+    const box = state.boxBySession[$session.value];
+    const inv = state.invBySession[$session.value];
+    const sold = state.soldBySession[$session.value];
+    const sales = state.boxSales[$session.value];
+
+    const seatsSorted = Array.from(selected).sort((a,b)=>{
+      const pa=a.split("|"), pb=b.split("|");
+      const fa=parseInt(pa[1].replace("Fila","").trim(),10)||0;
+      const fb=parseInt(pb[1].replace("Fila","").trim(),10)||0;
+      const na=parseInt(pa[2],10)||0, nb=parseInt(pb[2],10)||0;
+      return fa-fb || na-nb;
+    });
+
+    const flyers = clampFlyers();
+    const discCount = Math.min(flyers, seatsSorted.length);
+
+    seatsSorted.forEach((sid, idx)=>{
+      box[sid] = true;       // naranja
+      delete inv[sid];
+      delete sold[sid];
+      const priceCents = (idx < discCount) ? PRICES.discount : PRICES.normal;
+      sales.push({ sid, priceCents, ts: Date.now() });
+    });
+
+    saveState();
+
+    const totalCents = discCount*PRICES.discount + (seatsSorted.length-discCount)*PRICES.normal;
+    const rec = parseMoneyToCents($recv.value);
+    const change = Number.isNaN(rec) ? 0 : (rec - totalCents);
+
+    $msg.textContent = `Venta TAQUILLA OK: ${seatsSorted.length} · ${discCount} con flyer · Total ${eur(totalCents)} · Cambio ${eur(change)}.`;
+
+    selected.clear();
+    setFlyers(0);
+    $recv.value = "";
+    render();
+  });
+
+  // Deshacer última venta taquilla
+  $btnUndo.addEventListener("click", ()=>{
+    ensureSession($session.value);
+    const sales = state.boxSales[$session.value];
+    if (!sales.length) return alert("No hay ventas de taquilla para deshacer.");
+    const last = sales.pop();
+    delete state.boxBySession[$session.value][last.sid];
+    saveState();
+    render();
+    alert("Deshecha última venta: " + last.sid);
+  });
+
+  // Reset solo taquilla
+  $btnResetBox.addEventListener("click", ()=>{
+    if (!confirm("Reset solo TAQUILLA (naranjas) y total taquilla en esta sesión?")) return;
+    ensureSession($session.value);
+    state.boxBySession[$session.value] = {};
+    state.boxSales[$session.value] = [];
+    saveState();
+    render();
+  });
+
+  // Cambio
+  $recv.addEventListener("input", updateChange);
+  document.querySelectorAll("button[data-add]").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const addEuros = Number(btn.getAttribute("data-add"));
+      const curr = parseMoneyToCents($recv.value);
+      const next = (Number.isNaN(curr) ? 0 : curr) + Math.round(addEuros * 100);
+      $recv.value = centsToInput(next);
+      updateChange();
+    });
+  });
+  $btnExact.addEventListener("click", ()=>{
+    const { total } = pricingForSelection();
+    $recv.value = centsToInput(total);
+    updateChange();
+  });
+  $btnClrRecv.addEventListener("click", ()=>{ $recv.value=""; updateChange(); });
+
+  // Navegación
+  $session.addEventListener("change", ()=>{
+    ensureSession($session.value);
+    selected.clear();
+    setFlyers(0);
+    $recv.value="";
+    $msg.textContent="";
+    render();
+  });
+  $zone.addEventListener("change", ()=>{
+    selected.clear();
+    setFlyers(0);
+    $msg.textContent="";
+    render();
+  });
+  $seatSize.addEventListener("input", ()=>render());
+
+  // Importar rojas con cruz
+  $btnImport.addEventListener("click", ()=>{
+    ensureSession($session.value);
+    const sold = state.soldBySession[$session.value];
+    const inv  = state.invBySession[$session.value];
+    const box  = state.boxBySession[$session.value];
+    const lines = ($soldText.value||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+
+    let ok=0,bad=0;
+    lines.forEach(sid=>{
+      const parts = sid.split("|");
+      if (parts.length !== 3) { bad++; return; }
+      const zid = parts[0];
+      if (!getZone(zid)) { bad++; return; }
+      sold[sid] = true;
+      delete inv[sid];
+      delete box[sid];
+      selected.delete(sid);
+      ok++;
+    });
+    saveState();
+    render();
+    alert(`Marcadas vendidas (rojas con cruz): ${ok}\nNo válidas: ${bad}`);
+  });
+
+  // Reset total dispositivo
+  $btnResetAll.addEventListener("click", ()=>{
+    if (!confirm("Borrar TODO (vendidas, invitaciones, taquilla y totales) en este dispositivo?")) return;
+    localStorage.removeItem(KEY);
+    state = loadState();
+    selected.clear();
+    setFlyers(0);
+    $recv.value="";
+    $msg.textContent="";
+    seedIfEmpty();
+    saveState();
+    render();
+  });
+
+  window.addEventListener("resize", ()=>render(), {passive:true});
+
+  render();
+})();
+</script>
+</body>
+</html>
