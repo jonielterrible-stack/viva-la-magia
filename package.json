@@ -1,1 +1,2 @@
-{"name":"viva-la-magia","private":true,"type":"module"}
+{"name":"viva-la-magia","private":true,"type":"module","dependencies":{"@vercel/blob":"^2.3.0"}}
+
