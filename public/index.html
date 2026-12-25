@@ -1,0 +1,43 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Viva la Magia Producciones | Espectáculos y alquiler de disfraces</title>
+<meta name="description" content="Espectáculos de Viva la Magia Producciones y alquiler de disfraces para eventos y cumpleaños.">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css"></head><body>
+<nav><a class="marca" href="#inicio">Viva la <i>magia</i></a><a class="ent" id="ent" href="#gira">ENTRADAS</a><button id="hamb" aria-label="Abrir menú">☰</button></nav>
+<div id="menu"><button id="cerrar" aria-label="Cerrar menú">✕</button><a href="#inicio">Inicio</a><a href="#gira">Gira</a><a href="/alquiler">Alquiler</a><a href="#contratar">Contratar</a><a href="/alquiler#carrito">Carrito</a></div>
+<main>
+<section class="hero" id="inicio"><div id="cartel"><img src="/cartel.jpg" alt="Cartel del espectáculo"></div><div id="logo" hidden><h1><span>Viva</span> <span>la</span> <span>magia</span></h1></div><p id="lema">Espectáculos y disfraces para que tu fiesta sea inolvidable</p><a class="btn comprar lnk" href="#gira">🎟 ¡Compra tus entradas!</a><a class="btn" href="#contratar">Contratar el show</a><a class="btn sec" href="#alquiler">Alquilar disfraces</a></section>
+<section id="show" hidden></section>
+<section id="gira"><h2>Próximas fechas</h2><div id="fechas">Cargando…</div><p style="text-align:center"><a class="btn" href="https://wa.me/34699685545?text=Quiero%20el%20show%20en%20mi%20ciudad">¡Quiero el show en mi ciudad!</a></p></section>
+<section id="alquiler"><h2>Alquiler de disfraces</h2><p style="text-align:center"><a class="btn sec comprar" href="/alquiler">Ver disfraces y fechas libres</a></p></section>
+<section id="contratar"><h2>Contrata el espectáculo</h2><p>Ayuntamientos, teatros, colegios, eventos y cumpleaños.</p><div id="contacto"></div></section>
+</main><footer></footer><a class="btn wa" href="https://wa.me/34699685545">WhatsApp</a>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const web=u=>/^(https:\/\/|\/api\/)/.test(u||'')?esc(u):'';
+let S={}, C={}; try{C=JSON.parse(localStorage.getItem('carrito'))||{}}catch(e){}
+const base={tel:'699685545',email:'vivalamagiaproducciones@gmail.com',tiktok:'https://www.tiktok.com/@vivalamagia1'};
+function contacto(){const c={...base,...S.cfg};$('contacto').innerHTML=`<a class="btn" href="https://wa.me/34${esc(c.tel)}">WhatsApp</a><a class="btn" href="tel:+34${esc(c.tel)}">${esc(c.tel)}</a><a class="btn sec" href="mailto:${esc(c.email)}">${esc(c.email)}</a><a class="btn sec" href="${web(c.tiktok)}">TikTok</a>`}
+function pintar(){const c=S.cfg||{};if(c.lema)$('lema').textContent=c.lema;
+const hoy=new Date().toLocaleDateString('sv');
+$('fechas').innerHTML=(S.gira||[]).filter(g=>g.fecha>=hoy).sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(g=>`<div class="fila"><div><b>${new Date(g.fecha+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})}</b> ${esc(g.hora)}<br>${esc(g.ciudad)}, ${esc(g.lugar)}</div>${web(g.entradas)?`<a class="btn" href="${web(g.entradas)}">Entradas</a>`:''}</div>`).join('')||'<p>Pronto anunciaremos nuevas fechas. Síguenos en TikTok.</p>';
+if(web(c.cartel))$('cartel').innerHTML=`<img src="${web(c.cartel)}" alt="Cartel del espectáculo">`;
+$('show').hidden=!(c.titulo||c.descripcion);$('show').innerHTML=`<h2>${esc(c.titulo)}</h2><p>${esc(c.descripcion)}</p>`;
+document.querySelector('.wa').href='https://wa.me/34'+encodeURIComponent(c.tel||base.tel);
+if(web(c.entradas))document.querySelectorAll('#ent,.lnk').forEach(a=>a.href=c.entradas);
+if(web(c.logo))document.querySelector('.marca').innerHTML=`<img src="${web(c.logo)}" alt="Viva la Magia">`;
+contacto()}
+$('hamb').onclick=()=>$('menu').classList.add('abierto');
+$('menu').onclick=e=>{if(e.target.closest('a,button'))$('menu').classList.remove('abierto')};
+contacto();
+fetch('/api/data').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{S=d;pintar()}).catch(()=>{$('fechas').textContent='No se ha podido cargar. Recarga la página.'});
+</script><canvas id="nieve" aria-hidden="true"></canvas><button id="bn"></button>
+<script>
+(()=>{const c=document.getElementById('nieve'),x=c.getContext('2d'),b=document.getElementById('bn');
+let on=!matchMedia('(prefers-reduced-motion: reduce)').matches,id,f;try{const g=localStorage.getItem('nieve');if(g)on=g==='1'}catch(e){}
+const P=Array.from({length:55},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*2.5,v:.0005+Math.random()*.001}));
+function talla(){c.width=innerWidth;c.height=innerHeight}addEventListener('resize',talla);talla();
+function paso(){x.clearRect(0,0,c.width,c.height);x.fillStyle='rgba(255,255,255,.85)';x.shadowColor='rgba(90,60,160,.6)';x.shadowBlur=3;
+for(const p of P){p.y=(p.y+p.v)%1;x.beginPath();x.arc(p.x*c.width+Math.sin(p.y*12+p.r*5)*12,p.y*c.height,p.r,0,7);x.fill()}id=requestAnimationFrame(paso)}
+function pon(){cancelAnimationFrame(id);x.clearRect(0,0,c.width,c.height);if(on)paso();b.textContent='❄';b.style.opacity=on?1:.55;b.setAttribute('aria-label',on?'Parar nieve':'Activar nieve')}
+b.onclick=()=>{on=!on;try{localStorage.setItem('nieve',on?'1':'0')}catch(e){}pon()};pon()})();
+</script></body></html>

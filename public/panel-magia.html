@@ -1,0 +1,24 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Panel</title><link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css"></head><body class="panel">
+<main><h2>Panel de Viva la Magia</h2>
+<div id="login"><input id="clave" type="password" placeholder="Contraseña"><button id="entrar">Entrar</button></div>
+<div id="panel" hidden></div></main>
+<script>
+const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S;
+const campos={gira:[['fecha','Fecha','date'],['hora','Hora','time'],['ciudad','Ciudad'],['lugar','Teatro o recinto'],['entradas','Enlace de entradas (https://)']],
+disfraces:[['nombre','Nombre'],['ref','Referencia'],['descripcion','Descripción'],['incluye','Qué incluye'],['talla','Talla'],['altura','Altura'],['material','Material'],['ocupado','Fechas ocupadas (dd/mm/aaaa, separadas por comas)'],['precio','Precio en €','number'],['foto','Foto','file'],['disponible','Visible en la web','checkbox']],
+cfg:[['cartel','Cartel de portada','file'],['titulo','Nombre del espectáculo'],['entradas','Enlace del botón Entradas (https://)'],['descripcion','Descripción del espectáculo'],['lema','Frase de portada'],['tel','Teléfono (9 cifras)'],['email','Correo'],['tiktok','Enlace de TikTok'],['logo','Logo','file'],['condiciones','Condiciones del alquiler'],['fianza','Fianza por personaje en € (100 si se deja vacío)','number'],['envio','Envío ida y vuelta en €','number'],['paypal','Correo de tu cuenta PayPal de empresa']]};
+async function api(body){const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json','x-clave':encodeURIComponent($('clave').value)},body:JSON.stringify(body)});const j=await r.json().catch(()=>({error:'Error '+r.status+'. Espera un minuto e inténtalo.'}));if(!r.ok){alert(j.error);throw 0}return j}
+function input(k,i,[c,t,tipo='text'],v){const d=`data-k="${k}" data-i="${i}" data-c="${c}"`;
+if(tipo==='checkbox')return `<label><input type="checkbox" ${d} ${v?'checked':''}> ${t}</label><br>`;
+return `<label>${t}${tipo==='file'&&v?' (ya subida)':''}<input type="${tipo}" ${d} ${tipo==='file'?'accept="image/*"':`value="${esc(v)}"`}></label>`}
+function pintar(){$('panel').innerHTML=['gira','disfraces'].map(k=>`<h2>${k==='gira'?'Gira':'Disfraces'}</h2>`+S[k].map((o,i)=>`<div class="caja">${campos[k].map(f=>input(k,i,f,o[f[0]])).join('')}<button class="sec" data-borrar="${k}" data-i="${i}">Borrar</button></div>`).join('')+`<button data-nuevo="${k}">${k==='gira'?'Añadir fecha':'Añadir disfraz'}</button>`).join('')+'<h2>Ajustes</h2>'+campos.cfg.map(f=>input('cfg',0,f,S.cfg[f[0]])).join('')+'<p><button id="guardar">Guardar cambios</button></p>'}
+const obj=d=>d.k==='cfg'?S.cfg:S[d.k][d.i];
+function reducir(file){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const e=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*e;c.height=im.height*e;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8))};im.onerror=no;im.src=URL.createObjectURL(file)})}
+$('entrar').onclick=async()=>{await api({});const r=await fetch('/api/data');if(!r.ok)return alert('No se han podido cargar los datos');S={gira:[],disfraces:[],cfg:{tel:'699685545',email:'vivalamagiaproducciones@gmail.com',tiktok:'https://www.tiktok.com/@vivalamagia1'},...await r.json()};$('login').hidden=true;$('panel').hidden=false;pintar()};
+$('panel').onchange=async e=>{const t=e.target,d=t.dataset;if(t.type==='file'){try{obj(d)[d.c]=(await api({image:await reducir(t.files[0])})).url;alert('Imagen subida. Pulsa Guardar cambios.')}catch(x){alert('No se pudo subir la imagen')}}else obj(d)[d.c]=t.type==='checkbox'?t.checked:t.value};
+$('panel').onclick=async e=>{const t=e.target,d=t.dataset;if(d.nuevo){S[d.nuevo].push(d.nuevo==='gira'?{}:{id:'d'+Date.now(),disponible:true});pintar()}
+if(d.borrar){if(t.textContent!=='Confirmar borrado'){t.textContent='Confirmar borrado';return}S[d.borrar].splice(d.i,1);pintar()}
+if(t.id==='guardar'){await api({site:S});alert('Guardado. Ya está en la web.')}};
+</script></body></html>

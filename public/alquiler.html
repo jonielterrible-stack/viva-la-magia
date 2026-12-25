@@ -1,0 +1,53 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alquiler de disfraces | Viva la Magia</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css">
+<style>body.al{background:#fff;color:#1d1145}.al main{max-width:640px;margin:auto;padding:14px 14px 90px}.al h1{font-size:2.2rem;text-align:center;color:#3a0099;transform:none;text-shadow:none}
+.al .card{border:1px solid #e4dcff;border-radius:18px;padding:10px;text-align:center;text-decoration:none;color:inherit;box-shadow:0 4px 12px #3a009918}
+.al .foto{width:100%;border-radius:14px}.precio{font:2rem 'Lilita One';color:#f5006a;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal button{box-shadow:none;margin:0;padding:10px 0;border-radius:10px;background:#f3eeff;color:#3a0099}
+.cal button:disabled{background:none;color:#bbb;text-decoration:line-through}.cal button.on{background:#f5006a;color:#fff}
+.al .full{display:block;width:100%;margin:12px 0;text-align:center}.it{display:flex;gap:12px;border-bottom:2px solid #5ee6d0;padding:12px 0}.it img{width:90px;height:110px;object-fit:cover;border-radius:12px}</style></head>
+<body class="al"><nav><a href="/">‹ Inicio</a><a class="marca" href="#">Alquiler</a><a class="ent" href="#carrito">🛒 <span id="n">0</span></a></nav><main id="v">Cargando…</main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const web=u=>/^(https:\/\/|\/api\/)/.test(u||'')?esc(u):'';
+const iso=d=>d.toLocaleDateString('sv'),es=s=>s.split('-').reverse().join('/'),eur=n=>Number(n||0).toLocaleString('es-ES')+' €';
+let S={},cart=[],ini='',fin='',mes=new Date(new Date().getFullYear(),new Date().getMonth(),1),nota='',aviso='';
+try{cart=JSON.parse(localStorage.getItem('alq'))||[]}catch(e){}
+const prod=id=>(S.disfraces||[]).find(d=>d.id===id&&d.disponible);
+const ocupadas=d=>(String(d.ocupado||'').match(/\d{1,2}\/\d{1,2}\/\d{4}/g)||[]).map(f=>{const[a,b,c]=f.split('/');return`${c}-${b.padStart(2,'0')}-${a.padStart(2,'0')}`});
+function guarda(){cart=cart.filter(l=>prod(l.id));$('n').textContent=cart.length;try{localStorage.setItem('alq',JSON.stringify(cart))}catch(e){}}
+const foto=d=>web(d.foto)?`<img class="foto" src="${web(d.foto)}" alt="${esc(d.nombre)}">`:'<div style="font-size:4rem">🎭</div>';
+const CAJA='<svg width="90" height="90" viewBox="0 0 90 90" style="flex:none" role="img" aria-label="Caja registradora"><rect x="24" y="8" width="42" height="18" rx="4" fill="#5ee6d0"/><rect x="40" y="26" width="10" height="10" fill="#3a0099"/><path d="M16 36h58l8 30H8z" fill="#5b0fd6"/><g fill="#fff"><circle cx="30" cy="46" r="4"/><circle cx="45" cy="46" r="4"/><circle cx="60" cy="46" r="4"/><circle cx="30" cy="58" r="4"/><circle cx="45" cy="58" r="4"/><circle cx="60" cy="58" r="4"/></g><rect x="6" y="66" width="78" height="18" rx="4" fill="#f5006a"/><rect x="36" y="72" width="18" height="5" rx="2" fill="#ffdd00"/></svg>';
+const FZ=()=>Number(S.cfg?.fianza||100),base=()=>cart.reduce((a,l)=>a+Number(prod(l.id)?.precio||0)+FZ(),0);
+const campo=(id,t,tipo='text')=>`<label>${t}<input id="${id}" type="${tipo}"></label>`,entrega=()=>document.querySelector('[name=e]:checked').value;
+function pendiente(){const e=entrega();return cart.some(l=>!prod(l.id).precio)||e==='Vamos nosotros'||(e==='Envío'&&!S.cfg?.envio)}
+function importe(){return base()+(entrega()==='Envío'?Number(S.cfg?.envio||0):0)}
+function total(){$('tot').innerHTML=`<b>${cart.length} personaje(s)</b> · Fianza incluida: ${eur(FZ()*cart.length)}<div class="precio">${pendiente()?'Total a consultar':'Total: '+eur(importe())}</div>`;$('pp').innerHTML=''}
+function calendario(d){const oc=ocupadas(d),hoy=iso(new Date()),y=mes.getFullYear(),m=mes.getMonth();let h=['Lu','Ma','Mi','Ju','Vi','Sá','Do'].map(x=>`<b>${x}</b>`).join('')+'<i></i>'.repeat((mes.getDay()+6)%7);
+for(let i=1;i<=new Date(y,m+1,0).getDate();i++){const f=iso(new Date(y,m,i));h+=`<button data-f="${f}" ${f<hoy||oc.includes(f)?'disabled':''} class="${ini&&f>=ini&&f<=(fin||ini)?'on':''}">${i}</button>`}
+return`<div class="caja"><h3>Disponibilidad y reservas</h3><p><button data-m="-1">‹</button> <b>${mes.toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</b> <button data-m="1">›</button></p><div class="cal">${h}</div>
+<p>Toca el día de inicio y después el de fin. Para un solo día, toca una vez.</p><p><b>Inicio:</b> ${ini?es(ini):'—'} · <b>Fin:</b> ${ini?es(fin||ini):'—'}</p><p>Alquiler: <b>${d.precio?eur(d.precio):'a consultar'}</b> · Fianza obligatoria: <b>${eur(FZ())}</b></p><p role="alert">${aviso}</p><button class="full" data-res="${esc(d.id)}">RESERVAR AHORA</button><p>¿Quieres que vayamos nosotros con el personaje? Precio aparte, <a href="https://wa.me/34${S.cfg?.tel||'699685545'}?text=${encodeURIComponent('Quiero consultar que vengáis con '+d.nombre)}">consultar</a>.</p></div>`}
+function pintar(){guarda();const h=location.hash,d=h.startsWith('#p-')&&prod(h.slice(3));
+if(d){$('v').innerHTML=`<a href="#">‹ Volver al catálogo</a>${foto(d)}<h1>${esc(d.nombre)}</h1><div class="precio">${d.precio?eur(d.precio):'Consultar precio'}</div>${d.ref?`<p><b>Ref. ${esc(d.ref)}</b></p>`:''}<p>${esc(d.descripcion)}</p>${[['📦 Incluye','incluye'],['👕 Talla','talla'],['📏 Altura','altura'],['🧸 Material','material']].filter(c=>d[c[1]]).map(c=>`<div class="fila"><b>${c[0]}</b><span>${esc(d[c[1]])}</span></div>`).join('')}${calendario(d)}${S.cfg?.condiciones?`<h3>Condiciones</h3><p style="white-space:pre-line">${esc(S.cfg.condiciones)}</p>`:''}`}
+else if(h==='#carrito'){const L=cart.map(l=>prod(l.id));
+$('v').innerHTML=L.length?`<h1>Carrito</h1>${cart.map((l,i)=>{const p=L[i],f=`<br>Inicio: ${es(l.ini)}<br>Fin: ${es(l.fin)}`;return`<div class="it">${CAJA}<div><b>Fianza</b><br>Personaje: ${esc(p.nombre)}${f}<div class="precio">${eur(FZ())}</div></div></div><div class="it">${foto(p)}<div><b>${esc(p.nombre)}</b>${f}<div class="precio">${p.precio?eur(p.precio):'A consultar'}</div><button class="sec" data-q="${i}">Quitar</button></div></div>`}).join('')}
+<p>La fianza es obligatoria: ${eur(FZ())} por personaje.</p><div class="precio">Subtotal: ${eur(base())}</div><a class="btn full" href="#pago">FINALIZAR PEDIDO →</a>`:'<h1>Carrito vacío</h1><a class="btn full" href="#">Ver disfraces</a>'}
+else if(h==='#pago'&&cart.length){$('v').innerHTML=`<a href="#carrito">‹ Volver al carrito</a><h1>Finalizar pedido</h1><h3>Contacto</h3>${campo('nom','Nombre y apellidos')}${campo('mail','Correo','email')}${campo('tel','Teléfono','tel')}<h3>Entrega</h3>
+<label><input type="radio" name="e" value="Recogida" checked> Recogida por el cliente</label><br><label><input type="radio" name="e" value="Envío"> Envío ida y vuelta (${S.cfg?.envio?eur(S.cfg.envio):'a consultar'})</label><br><label><input type="radio" name="e" value="Vamos nosotros"> Vamos nosotros (precio aparte, a consultar)</label>
+${campo('dir','Dirección')}${campo('cp','Código postal')}${campo('loc','Ciudad')}${campo('pro','Provincia')}<label>Notas<textarea id="nota" rows="3"></textarea></label><div class="caja" id="tot"></div><label><input type="checkbox" id="ok"> Acepto las condiciones y que se usen mis datos para gestionar el pedido.</label><p style="white-space:pre-line">${esc(S.cfg?.condiciones)}</p><p role="alert"></p><button class="full" id="env">1. ENVIAR PEDIDO</button><div id="pp"></div>`;total()}
+else $('v').innerHTML=`<h1>Alquiler de disfraces</h1><div class="rejilla">${(S.disfraces||[]).filter(x=>x.disponible).map(x=>`<a class="card" href="#p-${esc(x.id)}">${foto(x)}<h3>${esc(x.nombre)}</h3><div class="precio">${x.precio?eur(x.precio):'Consultar'}</div><span class="btn">Ver disponibilidad</span></a>`).join('')||'<p>Estamos preparando el catálogo.</p>'}</div>`}
+addEventListener('hashchange',()=>{ini=fin=aviso='';pintar();scrollTo(0,0)});
+$('v').onclick=e=>{const t=e.target,D=t.dataset,d=prod(location.hash.slice(3));
+if(D.m){mes=new Date(mes.getFullYear(),mes.getMonth()+Number(D.m),1);pintar()}
+if(D.f){aviso='';if(!ini||fin||D.f<ini){ini=D.f;fin=''}else if(ocupadas(d).some(o=>o>ini&&o<D.f))aviso='Hay días ocupados en ese intervalo.';else fin=D.f;pintar()}
+if(D.res){if(!ini){aviso='Elige una fecha en el calendario.';return pintar()}const f=fin||ini;if(cart.some(l=>l.id===D.res&&l.ini<=f&&l.fin>=ini)){aviso='Ya lo tienes en el carrito para esas fechas.';return pintar()}cart.push({id:D.res,ini,fin:f});location.hash='carrito'}
+if(D.q){cart.splice(D.q,1);pintar()}
+if(t.id==='env'){const v=id=>$(id).value.trim(),al=$('v').querySelector('[role=alert]'),en=entrega();
+if(!v('nom')||!v('tel')||!$('ok').checked||(en!=='Recogida'&&(!v('dir')||!v('loc')))){al.textContent='Completa nombre, teléfono, dirección si hace falta y acepta las condiciones.';return}al.textContent='';
+const msg=`Pedido de alquiler\n${v('nom')} · ${v('tel')} · ${v('mail')}\nEntrega: ${en}\n${v('dir')} ${v('cp')} ${v('loc')} ${v('pro')}\n`+cart.map(l=>`- ${prod(l.id).nombre}: ${es(l.ini)} a ${es(l.fin)} (fianza ${eur(FZ())})`).join('\n')+`\n${pendiente()?'Total a consultar':'Total: '+eur(importe())}\n${v('nota')}`;
+open(`https://wa.me/34${S.cfg?.tel||'699685545'}?text=${encodeURIComponent(msg)}`,'_blank');
+const url='https://www.paypal.com/cgi-bin/webscr?'+new URLSearchParams({cmd:'_xclick',business:S.cfg?.paypal||'',currency_code:'EUR',amount:importe().toFixed(2),item_name:`Alquiler Viva la Magia (${v('nom')})`,lc:'ES'});
+$('pp').innerHTML=pendiente()?'<p>Te confirmamos el precio y después te enviamos el pago.</p>':S.cfg?.demo?'<button class="full sec" disabled>2. PAGAR CON PAYPAL O TARJETA (vista previa)</button>':S.cfg?.paypal?`<a class="btn full sec" href="${esc(url)}">2. PAGAR ${eur(importe())} CON PAYPAL O TARJETA</a>`:'<p>Te enviaremos los datos de pago.</p>'}};
+$('v').onchange=e=>{if(e.target.name==='e')total()};
+fetch('/api/data').then(r=>{if(!r.ok)throw 0;return r.json()}).then(x=>{S=x;pintar()}).catch(()=>$('v').textContent='No se ha podido cargar. Recarga la página.');
+</script></body></html>
